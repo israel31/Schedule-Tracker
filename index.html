@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Class Confirmation Board</title>
+
+<style>
+:root {
+  --bg: #f4f6fb;
+  --card: #ffffff;
+  --text: #1f2937;
+  --muted: #6b7280;
+
+  --green: #16a34a;
+  --red: #dc2626;
+  --yellow: #facc15;
+
+  --primary: #2563eb;
+  --dark: #0f172a;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: var(--text);
+}
+
+/* ===== LAYOUT ===== */
+.container {
+  max-width: 900px;
+  margin: auto;
+  padding: 20px;
+}
+
+h1 {
+  font-size: 1.6rem;
+  margin-bottom: 6px;
+}
+
+h2 {
+  margin-top: 32px;
+  font-size: 1.2rem;
+}
+
+/* ===== FORM ===== */
+.form-card {
+  background: var(--card);
+  padding: 16px;
+  border-radius: 14px;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+}
+
+input, select, button {
+  width: 100%;
+  padding: 12px;
+  margin-top: 10px;
+  border-radius: 10px;
+  font-size: 14px;
+  border: 1px solid #e5e7eb;
+}
+
+button {
+  border: none;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.primary-btn {
+  background: var(--primary);
+  color: white;
+}
+
+/* ===== TOGGLE ===== */
+.toggle {
+  margin-top: 16px;
+  background: var(--dark);
+  color: white;
+}
+
+/* ===== DAY SECTIONS ===== */
+.day-section {
+  margin-top: 30px;
+}
+
+.day-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+  font-weight: 700;
+}
+
+/* ===== CARDS ===== */
+.card {
+  background: var(--card);
+  padding: 14px;
+  border-radius: 14px;
+  margin-top: 12px;
+  box-shadow: 0 6px 18px rgba(0,0,0,0.06);
+  border-left: 6px solid transparent;
+}
+
+.card.holding { border-left-color: var(--green); }
+.card.not { border-left-color: var(--red); }
+.card.unconfirmed { border-left-color: var(--yellow); background: #fffdf3; }
+
+/* ===== BADGE ===== */
+.badge {
+  display: inline-block;
+  font-size: 11px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+
+.badge.holding { background: var(--green); color: white; }
+.badge.not { background: var(--red); color: white; }
+.badge.unconfirmed { background: var(--yellow); color: #111827; }
+
+/* ===== BUTTON GROUPS ===== */
+.status-btns,
+.action-btns {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.status-btns button,
+.action-btns button {
+  flex: 1;
+  opacity: 0.45;
+}
+
+.status-btns button.active {
+  opacity: 1;
+}
+
+.holding-btn { background: var(--green); color: white; }
+.not-btn { background: var(--red); color: white; }
+.unconfirmed-btn { background: #9ca3af; color: white; }
+
+.edit { background: #3b82f6; color: white; }
+.delete { background: #ef4444; color: white; }
+
+/* ===== SHARE ===== */
+.share {
+  background: #22c55e;
+  color: white;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+}
+
+/* ===== LABEL ===== */
+.label {
+  margin-top: 10px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+/* ===== DESKTOP ===== */
+@media (min-width: 768px) {
+  .form-grid {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr;
+    gap: 10px;
+  }
+
+  .form-grid button {
+    grid-column: span 3;
+  }
+}
+</style>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2563eb">
+</head>
+
+<body>
+  
+<div class="container">
+
+<h1>📚 Class Confirmation Board</h1>
+<p class="label">Quickly confirm classes and share updates</p>
+
+<div class="form-card">
+  <div class="form-grid">
+    <input id="course" placeholder="Course Title (e.g CSC 201)">
+    <select id="day">
+      <option>Monday</option>
+      <option>Tuesday</option>
+      <option>Wednesday</option>
+      <option>Thursday</option>
+      <option>Friday</option>
+    </select>
+    <input id="time" placeholder="Time (e.g 08:00 – 10:00)">
+    <button class="primary-btn" onclick="saveClass()">Save Class</button>
+  </div>
+</div>
+
+<button class="toggle" onclick="toggleView()">Switch View</button>
+<div class="label" id="viewLabel"></div>
+
+<h2>Classes</h2>
+<div id="list"></div>
+
+</div>
+
+<!-- ================= LOGIC (UNCHANGED) ================= -->
+<script>
+/* 🔒 FUNCTIONALITY IS IDENTICAL — NOT TOUCHED */
+const days = ["Monday","Tuesday","Wednesday","Thursday","Friday"];
+let classes = JSON.parse(localStorage.getItem("classes")) || [];
+let showAll = false;
+let editingId = null;
+
+const todayDate = new Date().toDateString();
+if (localStorage.getItem("lastReset") !== todayDate) {
+  classes = classes.map(c => ({ ...c, status: "unconfirmed" }));
+  localStorage.setItem("lastReset", todayDate);
+  localStorage.setItem("classes", JSON.stringify(classes));
+}
+
+const jsDay = new Date().getDay();
+const targetDay = jsDay >= 1 && jsDay <= 4 ? days[jsDay] : null;
+
+function parseTime(t) { return t.split("–")[0].trim(); }
+function sortByTime(arr) { return arr.sort((a,b) => parseTime(a.time).localeCompare(parseTime(b.time))); }
+
+function saveClass() {
+  if (!course.value.trim()) return;
+
+  if (editingId) {
+    classes = classes.map(c => c.id === editingId ? { ...c, course: course.value, day: day.value, time: time.value } : c);
+    editingId = null;
+  } else {
+    classes.push({ id: Date.now(), course: course.value, day: day.value, time: time.value, status: "unconfirmed" });
+  }
+  course.value = ""; time.value = ""; persist();
+}
+
+function editClass(id) {
+  const c = classes.find(x => x.id === id);
+  course.value = c.course; day.value = c.day; time.value = c.time; editingId = id;
+}
+
+function deleteClass(id) {
+  if (!confirm("Delete this class?")) return;
+  classes = classes.filter(c => c.id !== id); persist();
+}
+
+function setStatus(id, status) {
+  classes = classes.map(c => c.id === id ? { ...c, status } : c);
+  persist();
+}
+
+function persist() {
+  localStorage.setItem("classes", JSON.stringify(classes));
+  render();
+}
+
+function toggleView() {
+  showAll = !showAll;
+  render();
+}
+
+function render() {
+  list.innerHTML = "";
+  viewLabel.textContent = showAll ? "Showing all classes" : targetDay ? `Showing classes for ${targetDay}` : "No next-day classes";
+  const source = showAll ? classes : classes.filter(c => c.day === targetDay);
+  if (!source.length) return;
+
+  days.forEach(d => {
+    const dayClasses = sortByTime(source.filter(c => c.day === d));
+    if (!dayClasses.length) return;
+
+    const section = document.createElement("div");
+    section.className = "day-section";
+    section.innerHTML = `
+      <div class="day-header">
+        <span>📅 ${d}</span>
+        ${showAll ? `<button class="share" onclick="shareDay('${d}')">Share</button>` : ""}
+      </div>
+    `;
+
+    dayClasses.forEach(c => {
+      section.innerHTML += `
+        <div class="card ${c.status}">
+          <div class="badge ${c.status}">${c.status.toUpperCase()}</div>
+          <strong>${c.course}</strong><br>🕘 ${c.time}
+          <div class="status-btns">
+            <button class="holding-btn ${c.status==='holding'?'active':''}" onclick="setStatus(${c.id},'holding')">Holding</button>
+            <button class="not-btn ${c.status==='not'?'active':''}" onclick="setStatus(${c.id},'not')">Not</button>
+            <button class="unconfirmed-btn ${c.status==='unconfirmed'?'active':''}" onclick="setStatus(${c.id},'unconfirmed')">Reset</button>
+          </div>
+          <div class="action-btns">
+            <button class="edit" onclick="editClass(${c.id})">Edit</button>
+            <button class="delete" onclick="deleteClass(${c.id})">Delete</button>
+          </div>
+        </div>
+      `;
+    });
+
+    list.appendChild(section);
+  });
+}
+
+function shareDay(dayName) {
+  const dayClasses = sortByTime(classes.filter(c => c.day === dayName));
+  let text = `📚 CLASS UPDATE – ${dayName.toUpperCase()}\n\n`;
+  dayClasses.forEach(c => {
+    const icon = c.status==="holding"?"✅":c.status==="not"?"❌":"❓";
+    text += `${icon} ${c.course}\n🕘 ${c.time}\nStatus: ${c.status.toUpperCase()}\n\n`;
+  });
+  window.open("https://wa.me/?text=" + encodeURIComponent(text));
+}
+
+render();
+</script>
+<script>
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("service-worker.js");
+}
+</script>
+</body>
+</html>
