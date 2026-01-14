@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Class Confirmation Board</title>
 
+<!-- Manifest for offline installable app -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2563eb">
+
 <style>
 :root {
   --bg: #f4f6fb;
@@ -20,9 +24,7 @@
   --dark: #0f172a;
 }
 
-* {
-  box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 body {
   margin: 0;
@@ -38,15 +40,8 @@ body {
   padding: 20px;
 }
 
-h1 {
-  font-size: 1.6rem;
-  margin-bottom: 6px;
-}
-
-h2 {
-  margin-top: 32px;
-  font-size: 1.2rem;
-}
+h1 { font-size: 1.6rem; margin-bottom: 6px; }
+h2 { margin-top: 32px; font-size: 1.2rem; }
 
 /* ===== FORM ===== */
 .form-card {
@@ -65,28 +60,15 @@ input, select, button {
   border: 1px solid #e5e7eb;
 }
 
-button {
-  border: none;
-  cursor: pointer;
-  font-weight: 600;
-}
+button { border: none; cursor: pointer; font-weight: 600; }
 
-.primary-btn {
-  background: var(--primary);
-  color: white;
-}
+.primary-btn { background: var(--primary); color: white; }
 
 /* ===== TOGGLE ===== */
-.toggle {
-  margin-top: 16px;
-  background: var(--dark);
-  color: white;
-}
+.toggle { margin-top: 16px; background: var(--dark); color: white; }
 
 /* ===== DAY SECTIONS ===== */
-.day-section {
-  margin-top: 30px;
-}
+.day-section { margin-top: 30px; }
 
 .day-header {
   display: flex;
@@ -126,21 +108,12 @@ button {
 
 /* ===== BUTTON GROUPS ===== */
 .status-btns,
-.action-btns {
-  display: flex;
-  gap: 8px;
-  margin-top: 12px;
-}
+.action-btns { display: flex; gap: 8px; margin-top: 12px; }
 
 .status-btns button,
-.action-btns button {
-  flex: 1;
-  opacity: 0.45;
-}
+.action-btns button { flex: 1; opacity: 0.45; }
 
-.status-btns button.active {
-  opacity: 1;
-}
+.status-btns button.active { opacity: 1; }
 
 .holding-btn { background: var(--green); color: white; }
 .not-btn { background: var(--red); color: white; }
@@ -159,35 +132,21 @@ button {
 }
 
 /* ===== LABEL ===== */
-.label {
-  margin-top: 10px;
-  color: var(--muted);
-  font-weight: 600;
-}
+.label { margin-top: 10px; color: var(--muted); font-weight: 600; }
 
 /* ===== DESKTOP ===== */
 @media (min-width: 768px) {
-  .form-grid {
-    display: grid;
-    grid-template-columns: 2fr 1fr 1fr;
-    gap: 10px;
-  }
-
-  .form-grid button {
-    grid-column: span 3;
-  }
+  .form-grid { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 1fr; gap: 10px; }
+  .form-grid button { grid-column: span 5; }
 }
 </style>
-<link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#2563eb">
 </head>
 
 <body>
-  
 <div class="container">
 
 <h1>📚 Class Confirmation Board</h1>
-<p class="label">Quickly confirm classes and share updates</p>
+<p class="label">Quickly confirm classes, call lecturers, and share updates</p>
 
 <div class="form-card">
   <div class="form-grid">
@@ -200,6 +159,8 @@ button {
       <option>Friday</option>
     </select>
     <input id="time" placeholder="Time (e.g 08:00 – 10:00)">
+    <input id="lecturer" placeholder="Lecturer Name">
+    <input id="phone" placeholder="Lecturer Phone Number" type="tel">
     <button class="primary-btn" onclick="saveClass()">Save Class</button>
   </div>
 </div>
@@ -212,9 +173,7 @@ button {
 
 </div>
 
-<!-- ================= LOGIC (UNCHANGED) ================= -->
 <script>
-/* 🔒 FUNCTIONALITY IS IDENTICAL — NOT TOUCHED */
 const days = ["Monday","Tuesday","Wednesday","Thursday","Friday"];
 let classes = JSON.parse(localStorage.getItem("classes")) || [];
 let showAll = false;
@@ -227,27 +186,69 @@ if (localStorage.getItem("lastReset") !== todayDate) {
   localStorage.setItem("classes", JSON.stringify(classes));
 }
 
-const jsDay = new Date().getDay();
+// Target day = tomorrow for checking
+const jsDay = new Date().getDay(); // Sun=0
 const targetDay = jsDay >= 1 && jsDay <= 4 ? days[jsDay] : null;
 
-function parseTime(t) { return t.split("–")[0].trim(); }
-function sortByTime(arr) { return arr.sort((a,b) => parseTime(a.time).localeCompare(parseTime(b.time))); }
+// ===== SORT BY TIME (Proper numeric sorting) =====
+function sortByTime(arr) {
+  return arr.sort((a, b) => {
+    const [ah, am] = a.time.split("–")[0].trim().split(":").map(Number);
+    const [bh, bm] = b.time.split("–")[0].trim().split(":").map(Number);
+    return (ah*60 + am) - (bh*60 + bm);
+  });
+}
 
+// ===== CRUD =====
 function saveClass() {
-  if (!course.value.trim()) return;
+  const courseVal = document.getElementById("course").value.trim();
+  const timeVal = document.getElementById("time").value.trim();
+  const lecturerVal = document.getElementById("lecturer").value.trim();
+  const phoneVal = document.getElementById("phone").value.trim();
+  const dayVal = document.getElementById("day").value;
+
+  if (!courseVal || !timeVal) return;
 
   if (editingId) {
-    classes = classes.map(c => c.id === editingId ? { ...c, course: course.value, day: day.value, time: time.value } : c);
+    classes = classes.map(c =>
+      c.id === editingId ? {
+        ...c,
+        course: courseVal,
+        day: dayVal,
+        time: timeVal,
+        lecturer: lecturerVal,
+        phone: phoneVal
+      } : c
+    );
     editingId = null;
   } else {
-    classes.push({ id: Date.now(), course: course.value, day: day.value, time: time.value, status: "unconfirmed" });
+    classes.push({
+      id: Date.now(),
+      course: courseVal,
+      day: dayVal,
+      time: timeVal,
+      status: "unconfirmed",
+      lecturer: lecturerVal,
+      phone: phoneVal
+    });
   }
-  course.value = ""; time.value = ""; persist();
+
+  // Clear fields
+  document.getElementById("course").value = "";
+  document.getElementById("time").value = "";
+  document.getElementById("lecturer").value = "";
+  document.getElementById("phone").value = "";
+  persist();
 }
 
 function editClass(id) {
   const c = classes.find(x => x.id === id);
-  course.value = c.course; day.value = c.day; time.value = c.time; editingId = id;
+  document.getElementById("course").value = c.course;
+  document.getElementById("day").value = c.day;
+  document.getElementById("time").value = c.time;
+  document.getElementById("lecturer").value = c.lecturer;
+  document.getElementById("phone").value = c.phone;
+  editingId = id;
 }
 
 function deleteClass(id) {
@@ -260,21 +261,18 @@ function setStatus(id, status) {
   persist();
 }
 
-function persist() {
-  localStorage.setItem("classes", JSON.stringify(classes));
-  render();
-}
+function persist() { localStorage.setItem("classes", JSON.stringify(classes)); render(); }
+function toggleView() { showAll = !showAll; render(); }
 
-function toggleView() {
-  showAll = !showAll;
-  render();
-}
-
+// ===== RENDER =====
 function render() {
+  const list = document.getElementById("list");
+  const viewLabel = document.getElementById("viewLabel");
   list.innerHTML = "";
-  viewLabel.textContent = showAll ? "Showing all classes" : targetDay ? `Showing classes for ${targetDay}` : "No next-day classes";
+  viewLabel.textContent = showAll ? "Showing: All Classes" : targetDay ? `Showing classes for: ${targetDay}` : "No next-day classes";
+
   const source = showAll ? classes : classes.filter(c => c.day === targetDay);
-  if (!source.length) return;
+  if (!source.length) { list.innerHTML = "<div class='card'>No classes</div>"; return; }
 
   days.forEach(d => {
     const dayClasses = sortByTime(source.filter(c => c.day === d));
@@ -282,10 +280,11 @@ function render() {
 
     const section = document.createElement("div");
     section.className = "day-section";
+
     section.innerHTML = `
       <div class="day-header">
         <span>📅 ${d}</span>
-        ${showAll ? `<button class="share" onclick="shareDay('${d}')">Share</button>` : ""}
+        <button class="share" onclick="shareDay('${d}')">Share</button>
       </div>
     `;
 
@@ -294,6 +293,8 @@ function render() {
         <div class="card ${c.status}">
           <div class="badge ${c.status}">${c.status.toUpperCase()}</div>
           <strong>${c.course}</strong><br>🕘 ${c.time}
+          ${c.lecturer ? `<br>👨‍🏫 ${c.lecturer}` : ""}
+          ${c.phone ? `<br>📞 <a href="tel:${c.phone}" style="color:var(--primary); font-weight:bold;">Call</a>` : ""}
           <div class="status-btns">
             <button class="holding-btn ${c.status==='holding'?'active':''}" onclick="setStatus(${c.id},'holding')">Holding</button>
             <button class="not-btn ${c.status==='not'?'active':''}" onclick="setStatus(${c.id},'not')">Not</button>
@@ -311,19 +312,22 @@ function render() {
   });
 }
 
+// ===== SHARE =====
 function shareDay(dayName) {
   const dayClasses = sortByTime(classes.filter(c => c.day === dayName));
+  if (!dayClasses.length) return;
+
   let text = `📚 CLASS UPDATE – ${dayName.toUpperCase()}\n\n`;
   dayClasses.forEach(c => {
     const icon = c.status==="holding"?"✅":c.status==="not"?"❌":"❓";
-    text += `${icon} ${c.course}\n🕘 ${c.time}\nStatus: ${c.status.toUpperCase()}\n\n`;
+    text += `${icon} ${c.course}\n🕘 ${c.time}\nLecturer: ${c.lecturer || "N/A"}\nPhone: ${c.phone || "N/A"}\nStatus: ${c.status.toUpperCase()}\n\n`;
   });
   window.open("https://wa.me/?text=" + encodeURIComponent(text));
 }
 
 render();
-</script>
-<script>
+
+// ===== REGISTER SERVICE WORKER FOR OFFLINE =====
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.register("service-worker.js");
 }
